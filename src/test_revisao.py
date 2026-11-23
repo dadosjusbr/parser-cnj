@@ -78,7 +78,7 @@ class TestRevisao(unittest.TestCase):
         self.assertEqual(data.STATUS_INVALID_FILE, cm.exception.code)
 
     def test_homonimo_de_tribunal_vizinho_nao_entra(self):
-        # F7, trt1 03/2026: o arquivo do coletor antigo trazia TRT1 e TRT10 juntos.
+        # trt1 03/2026: o arquivo do coletor antigo trazia TRT1 e TRT10 juntos.
         nome = 'ADRIANA MEIRELES MELONIO'
         d = dados([cc('TRT1', nome, '03/2026', 'JUIZ', 1000.0),
                    cc('TRT10', nome, '03/2026', 'JUIZ', 37765.55, ind=1860.51)],
@@ -116,7 +116,7 @@ class TestRevisao(unittest.TestCase):
         self.assertEqual(data.STATUS_DATA_UNAVAILABLE, cm.exception.code)
 
     def test_par_invertido_da_o_mesmo_resultado(self):
-        # F1/F3, trt1 07/2026: juiz titular e pensionista com o mesmo nome, em ordens diferentes
+        # trt1 07/2026: juiz titular e pensionista com o mesmo nome, em ordens diferentes
         # nos dois painéis. Cada vínculo deve ficar com o seu subsídio e as suas verbas.
         nome = 'MAUREN XAVIER SEELING'
         titular = cc('TRT1', nome, '07/2026', 'JUIZ TITULAR', 39753.21, ind=1000.0)
@@ -145,7 +145,7 @@ class TestRevisao(unittest.TestCase):
 
     def test_total_zerado_usa_os_valores_da_linha(self):
         # TJDFT 07/2026: a coluna Total das planilhas de categoria vem 0, e o painel repete o valor
-        # numa segunda coluna Outra com Detalhe 0 (F9). Juíza aposentada e pensionista com o mesmo nome.
+        # numa segunda coluna Outra com Detalhe 0. Juíza aposentada e pensionista com o mesmo nome.
         nome = 'DELEANE CAMARGO DE SANTANA FERNANDES'
         contracheque = [
             ['TJDFT', nome, '07/2026', 'JD0001 JUIZ DE DIREITO', '99000007 APOSENTADOS', 39753.21, 19877.0, 1501.78, 0.0,
@@ -272,7 +272,7 @@ class TestPadroesTRT(unittest.TestCase):
 
     def test_magistrado_que_recebe_pensao(self):
         # TRT11 10/2025, painel antigo: as planilhas de categoria somam os dois vínculos numa
-        # linha só, que fica no primeiro vínculo (decisão D1).
+        # linha só, que fica no primeiro vínculo.
         nome = 'RILDO CORDEIRO RODRIGUES'
         lot = 'GABINETE DO JUIZ TITULAR DA 15A VT DE MANAUS'
         folha = self.confere(
@@ -306,7 +306,7 @@ class TestPadroesTRT(unittest.TestCase):
 
     def test_pagamento_avulso_em_linha_separada(self):
         # TRT1 05/2026: aposentado com uma linha extra sem lotação ('0'), só com um estorno.
-        # A linha extra vira um contracheque próprio (decisão D2), com os descontos dela.
+        # A linha extra vira um contracheque próprio, com os descontos dela.
         nome = 'ANGELO GALVAO ZAMORANO'
         folha = self.confere(
             [['TRT1', nome, '05/2026', 'DESEMBARGADOR DO TRABALHO', '0', 0, 0, 0, -31675.13,

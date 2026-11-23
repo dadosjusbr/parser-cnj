@@ -243,7 +243,7 @@ def _sem_detalhe(detalhe):
 
 # Totais possíveis da linha, do mais confiável ao menos confiável, sem zeros nem repetições:
 # a coluna Total; a soma das colunas de valor sem as colunas Outra sem Detalhe (o painel
-# repete ali o valor da linha, F9); a soma de todas as colunas de valor. A coluna Total vem
+# repete ali o valor da linha); a soma de todas as colunas de valor. A coluna Total vem
 # zerada em tribunais inteiros (TJDFT, TJMA, TJSC, TJSE).
 def totais_da_linha(row, categoria):
     simples, pares = VALORES_DA_CATEGORIA[categoria]
@@ -271,7 +271,7 @@ def vinculo_exato(row, categoria, saldos):
 # é atualizado aqui. Para cada total possível da linha, em ordem:
 # 1) o vínculo cujo saldo é igual ao total da linha;
 # 2) se o total da linha é a soma dos saldos, o painel juntou os vínculos numa linha só: ela
-#    fica no primeiro vínculo, com aviso (decisão D1);
+#    fica no primeiro vínculo, com aviso;
 # 3) se a linha só cabe no saldo de um vínculo, é parte dele (o painel novo divide um vínculo
 #    em várias linhas, uma por texto de Detalhe);
 # 4) senão, o primeiro vínculo com saldo, com aviso.
