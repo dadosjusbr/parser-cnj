@@ -1,7 +1,13 @@
+import os
+
 import data
 import unittest
 import shutil
 import tempfile
+
+from openpyxl import Workbook
+
+from headers_keys import DIREITOS_EVENTUAIS
 
 
 class TestData(unittest.TestCase):
@@ -60,6 +66,43 @@ class TestData(unittest.TestCase):
             dados = data.load(files, "2019", "06", "TJBA", self.test_dir)
             dados.validate()
         self.assertEqual(cm.exception.code, data.STATUS_DATA_UNAVAILABLE)
+
+
+    def test_coluna_extra_nao_desloca_abono(self):
+        # Regressão da issue #48 (TJRR): uma coluna extra (ex.: ID do
+        # registro, 5.000.003) antes do "Abono constitucional" não pode
+        # ser lida como valor do abono. As colunas devem ser alinhadas
+        # pelo cabeçalho, não só pela posição.
+        colunas = [
+            "Tribunal", "Magistrado", "Mês/Ano Ref.", "ID",
+            "Abono constitucional de 1/3 de férias (R$)",
+            "Indenização de férias (R$)", "Antecipação de férias (R$)",
+            "Gratificação natalina (R$)",
+            "Antecipação de gratificação natalina (R$)",
+            "Substituição (R$)",
+            "Gratificação por exercício cumulativo (R$)",
+            "Gratificação por encargo Curso/Concurso (R$)",
+            "Pagamentos retroativos (R$)", "JETON (R$)",
+            "Outra (R$)", "Detalhe", "Outra (R$)", "Detalhe",
+            "Total de Direitos Eventuais",
+        ]
+        linha = ["TJRR", "EVALDO JORGE LEITE", "09/2025", 5000003,
+                 0, 0, 0, 1000, 0, 0, 0, 0, 0, 0, 0, "-", 0, "-", 1000]
+
+        wb = Workbook()
+        ws = wb.active
+        ws.append(colunas)
+        ws.append(linha)
+        path = os.path.join(self.test_dir, "direitos-eventuais-tjrr.xlsx")
+        wb.save(path)
+
+        dados = data._read(path, DIREITOS_EVENTUAIS)
+
+        self.assertEqual(18, len(dados[0]))
+        # Índice 3 é o Abono (headers_keys.HEADERS); o ID não pode cair nele.
+        self.assertEqual(0, dados[0][3])
+        # E o restante não pode ficar deslocado: gratificação natalina é o 6.
+        self.assertEqual(1000, dados[0][6])
 
 
 if __name__ == "__main__":

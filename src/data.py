@@ -1,11 +1,16 @@
 """O codigo do crawler é escrito na liguagem GO.
 Pode ser visto aqui: https://github.com/dadosjusbr/coletor-cnj
 """
+import re
 import sys
 import os
 import subprocess
+import unicodedata
 
 import pandas as pd
+
+from headers_keys import (CONTRACHEQUE, DIREITOS_EVENTUAIS,
+                          DIREITOS_PESSOAIS, EXPECTED_COLUMNS, INDENIZACOES)
 
 # Se for erro de não existir planilhas o retorno vai ser esse:
 STATUS_DATA_UNAVAILABLE = 4
@@ -13,13 +18,47 @@ STATUS_DATA_UNAVAILABLE = 4
 STATUS_INVALID_FILE = 5
 
 
-def _read(file):
+def _normalize_header(header):
+    # O pandas renomeia cabeçalhos repetidos ("Outra", "Detalhe") com
+    # sufixo ".1", ".2"; o sufixo não faz parte do nome da coluna.
+    normalized = re.sub(r"\.\d+$", "", str(header).strip())
+    normalized = unicodedata.normalize("NFKD", normalized)
+    normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+    normalized = normalized.casefold().replace("(r$)", "")
+    return re.sub(r"\s+", " ", normalized).strip()
+
+
+def _align_columns(frame, expected_columns):
+    """Reordena/descarta colunas para o layout posicional esperado.
+
+    Se alguma coluna esperada não for encontrada pelo cabeçalho (layout
+    antigo ou renomeado), devolve o frame como veio, preservando o
+    comportamento posicional anterior em vez de descartar dados.
+    """
+    available = {}
+    for index, header in enumerate(frame.columns):
+        available.setdefault(_normalize_header(header), []).append(index)
+
+    indices = []
+    for column in expected_columns:
+        candidates = available.get(_normalize_header(column))
+        if not candidates:
+            return frame
+        # Cabeçalhos repetidos ("Outra"/"Detalhe") são consumidos em ordem.
+        indices.append(candidates.pop(0))
+    return frame.iloc[:, indices]
+
+
+def _read(file, categoria=None):
     try:
-        data = pd.read_excel(file, engine="openpyxl").to_numpy()
+        frame = pd.read_excel(file, engine="openpyxl")
     except Exception as excep:
         print(f"Erro lendo as planilhas: {excep}", file=sys.stderr)
         sys.exit(STATUS_INVALID_FILE)
-    return data
+    expected = EXPECTED_COLUMNS.get(categoria)
+    if expected is not None:
+        frame = _align_columns(frame, expected)
+    return frame.to_numpy()
 
 
 def _convert_file(file, output_path):
@@ -49,16 +88,18 @@ def load(file_names, year, month, court, output_path):
     """
 
     contracheque = _read(_convert_file(
-        [c for c in file_names if "contracheque" in c][0], output_path))
+        [c for c in file_names if "contracheque" in c][0], output_path), CONTRACHEQUE)
     indenizacoes = _read(_convert_file(
-        [i for i in file_names if "indenizacoes" in i][0], output_path))
+        [i for i in file_names if "indenizacoes" in i][0], output_path), INDENIZACOES)
     direitos_eventuais = _read(
         _convert_file(
-            [de for de in file_names if "direitos-eventuais" in de][0], output_path)
+            [de for de in file_names if "direitos-eventuais" in de][0], output_path),
+        DIREITOS_EVENTUAIS,
     )
     direitos_pessoais = _read(
         _convert_file(
-            [dp for dp in file_names if "direitos-pessoais" in dp][0], output_path)
+            [dp for dp in file_names if "direitos-pessoais" in dp][0], output_path),
+        DIREITOS_PESSOAIS,
     )
     controle_de_arquivos = _read(
         _convert_file(

@@ -3,6 +3,83 @@ INDENIZACOES = "indenizações"
 DIREITOS_EVENTUAIS = "direitos-eventuais"
 DIREITOS_PESSOAIS = "direitos-pessoais"
 
+# Layout esperado de cada planilha, na ordem posicional que o parser usa.
+# A leitura (data._read) alinha as colunas do arquivo por estes cabeçalhos,
+# de modo que uma coluna extra ou fora de ordem no arquivo-fonte (ex.: um ID
+# de registro antes do "Abono constitucional", issue #48) não desloque os
+# valores lidos por posição.
+EXPECTED_COLUMNS = {
+    CONTRACHEQUE: [
+        "Tribunal",
+        "Magistrado",
+        "Mês/Ano Ref.",
+        "Cargo",
+        "Lotação",
+        "Subsídio (R$)",
+        "Direitos Pessoais (1)",
+        "Indenizações (2)",
+        "Direitos Eventuais (3)",
+        "Total de Rendimentos (4)",
+        "Previdência Pública (5) (R$)",
+        "Imposto de Renda (6) (R$)",
+        "Descontos Diversos (7) (R$)",
+        "Retenção por Teto Constitucional (8) (R$)",
+        "Total de Descontos (9)",
+        "Rendimento Líquido (10)",
+        "Remuneração do órgão de origem (11) (R$)",
+        "Diárias (12) (R$)",
+    ],
+    INDENIZACOES: [
+        "Tribunal",
+        "Magistrado",
+        "Mês/Ano Ref.",
+        "Auxílio-alimentação (R$)",
+        "Auxílio Pré-escolar (R$)",
+        "Auxílio Saúde (R$)",
+        "Auxílio Natalidade (R$)",
+        "Auxílio Moradia (R$)",
+        "Ajuda de Custo (R$)",
+        "Outra (R$)",
+        "Detalhe",
+        "Outra (R$)",
+        "Detalhe",
+        "Outra (R$)",
+        "Detalhe",
+        "Total Indenizações",
+    ],
+    DIREITOS_EVENTUAIS: [
+        "Tribunal",
+        "Magistrado",
+        "Mês/Ano Ref.",
+        "Abono constitucional de 1/3 de férias (R$)",
+        "Indenização de férias (R$)",
+        "Antecipação de férias (R$)",
+        "Gratificação natalina (R$)",
+        "Antecipação de gratificação natalina (R$)",
+        "Substituição (R$)",
+        "Gratificação por exercício cumulativo (R$)",
+        "Gratificação por encargo Curso/Concurso (R$)",
+        "Pagamentos retroativos (R$)",
+        "JETON (R$)",
+        "Outra (R$)",
+        "Detalhe",
+        "Outra (R$)",
+        "Detalhe",
+        "Total de Direitos Eventuais",
+    ],
+    DIREITOS_PESSOAIS: [
+        "Tribunal",
+        "Magistrado",
+        "Mês/Ano Ref.",
+        "Abono de permanência (R$)",
+        "Outra (R$)",
+        "Detalhe",
+        "Outra (R$)",
+        "Detalhe",
+        "Total de Direitos Pessoais",
+    ],
+}
+
 HEADERS = {
     CONTRACHEQUE: {
         "Subsídio": 5,
