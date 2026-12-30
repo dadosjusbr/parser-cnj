@@ -6,6 +6,8 @@ import sys
 import os
 import subprocess
 import unicodedata
+import warnings
+from collections import Counter
 
 import pandas as pd
 
@@ -28,22 +30,80 @@ def _normalize_header(header):
     return re.sub(r"\s+", " ", normalized).strip()
 
 
-def _align_columns(frame, expected_columns):
+def _align_columns(frame, expected_columns, categoria=None):
     """Reordena/descarta colunas para o layout posicional esperado.
 
-    Se alguma coluna esperada não for encontrada pelo cabeçalho (layout
-    antigo ou renomeado), devolve o frame como veio, preservando o
-    comportamento posicional anterior em vez de descartar dados.
+    Se nenhuma coluna esperada for reconhecida pelo cabeçalho (layout
+    antigo, anterior a estes cabeçalhos), devolve o frame como veio,
+    silenciosamente, preservando o comportamento posicional anterior.
+
+    Se a correspondência for parcial (alguma coluna reconhecida e outra
+    faltando, ex.: contracheque antigo de 16 colunas sem Cargo/Lotação)
+    ou ambígua (um cabeçalho esperado repetido além do número de vezes
+    previsto no layout, sem como saber qual ocorrência é a certa),
+    emite um aviso nomeando a categoria e as colunas faltantes/ambíguas
+    e devolve o frame como veio: não aborta, para layouts antigos
+    legítimos continuarem parseando, mas o fallback posicional — que
+    pode ler valores deslocados — deixa de ser silencioso.
     """
     available = {}
     for index, header in enumerate(frame.columns):
         available.setdefault(_normalize_header(header), []).append(index)
 
+    expected_counts = Counter(
+        _normalize_header(column) for column in expected_columns)
+
+    # Colunas esperadas sem ocorrência correspondente no arquivo,
+    # contando repetições ("Outra"/"Detalhe" aparecem mais de uma vez).
+    remaining = {name: len(indices) for name, indices in available.items()}
+    missing = []
+    recognized = 0
+    for column in expected_columns:
+        name = _normalize_header(column)
+        if remaining.get(name, 0) > 0:
+            remaining[name] -= 1
+            recognized += 1
+        else:
+            missing.append(column)
+
+    ambiguous = []
+    seen = set()
+    for column in expected_columns:
+        name = _normalize_header(column)
+        if name in seen:
+            continue
+        seen.add(name)
+        found = len(available.get(name, []))
+        if found > expected_counts[name]:
+            ambiguous.append(
+                f"{column} ({found} ocorrências, "
+                f"esperado {expected_counts[name]})")
+
+    if ambiguous or (missing and recognized):
+        details = []
+        if missing:
+            details.append(
+                "colunas faltantes: " + ", ".join(missing))
+        if ambiguous:
+            details.append(
+                "colunas ambíguas: " + ", ".join(ambiguous))
+        warnings.warn(
+            f"Planilha '{categoria or 'desconhecida'}': cabeçalhos não "
+            "correspondem integralmente ao layout esperado ("
+            + "; ".join(details)
+            + "); usando leitura posicional (fallback), os valores "
+            "podem estar deslocados.",
+            UserWarning,
+            stacklevel=3,
+        )
+        return frame
+    if missing:
+        # Nenhuma coluna reconhecida: layout antigo, fallback silencioso.
+        return frame
+
     indices = []
     for column in expected_columns:
-        candidates = available.get(_normalize_header(column))
-        if not candidates:
-            return frame
+        candidates = available[_normalize_header(column)]
         # Cabeçalhos repetidos ("Outra"/"Detalhe") são consumidos em ordem.
         indices.append(candidates.pop(0))
     return frame.iloc[:, indices]
@@ -57,7 +117,7 @@ def _read(file, categoria=None):
         sys.exit(STATUS_INVALID_FILE)
     expected = EXPECTED_COLUMNS.get(categoria)
     if expected is not None:
-        frame = _align_columns(frame, expected)
+        frame = _align_columns(frame, expected, categoria)
     return frame.to_numpy()
 
 

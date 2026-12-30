@@ -1,4 +1,5 @@
 import os
+import warnings
 
 import data
 import unittest
@@ -103,6 +104,95 @@ class TestData(unittest.TestCase):
         self.assertEqual(0, dados[0][3])
         # E o restante não pode ficar deslocado: gratificação natalina é o 6.
         self.assertEqual(1000, dados[0][6])
+
+    def _escrever_planilha(self, colunas, linha, nome):
+        wb = Workbook()
+        ws = wb.active
+        ws.append(colunas)
+        ws.append(linha)
+        path = os.path.join(self.test_dir, nome)
+        wb.save(path)
+        return path
+
+    def test_layout_parcial_avisa_e_usa_fallback_posicional(self):
+        # Layout parcialmente reconhecido (falta o JETON): o fallback
+        # posicional continua valendo (não aborta), mas avisa nomeando
+        # a categoria e a coluna faltante, em vez de ser silencioso.
+        colunas = [
+            "Tribunal", "Magistrado", "Mês/Ano Ref.",
+            "Abono constitucional de 1/3 de férias (R$)",
+            "Indenização de férias (R$)", "Antecipação de férias (R$)",
+            "Gratificação natalina (R$)",
+            "Antecipação de gratificação natalina (R$)",
+            "Substituição (R$)",
+            "Gratificação por exercício cumulativo (R$)",
+            "Gratificação por encargo Curso/Concurso (R$)",
+            "Pagamentos retroativos (R$)",
+            "Outra (R$)", "Detalhe", "Outra (R$)", "Detalhe",
+            "Total de Direitos Eventuais",
+        ]
+        linha = ["TJRR", "EVALDO JORGE LEITE", "09/2025",
+                 0, 0, 0, 1000, 0, 0, 0, 0, 0, 0, "-", 0, "-", 1000]
+        path = self._escrever_planilha(
+            colunas, linha, "direitos-eventuais-parcial.xlsx")
+
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            dados = data._read(path, DIREITOS_EVENTUAIS)
+
+        # Frame posicional, como veio (17 colunas, sem alinhamento).
+        self.assertEqual(17, len(dados[0]))
+        self.assertEqual(1, len(avisos))
+        mensagem = str(avisos[0].message)
+        self.assertIn(DIREITOS_EVENTUAIS, mensagem)
+        self.assertIn("JETON (R$)", mensagem)
+
+    def test_layout_sem_colunas_reconhecidas_nao_avisa(self):
+        # Nenhuma coluna reconhecida = layout antigo: fallback
+        # posicional silencioso, sem aviso.
+        colunas = ["Coluna A", "Coluna B", "Coluna C"]
+        linha = ["TJRR", "EVALDO JORGE LEITE", 1000]
+        path = self._escrever_planilha(
+            colunas, linha, "direitos-eventuais-antigo.xlsx")
+
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            dados = data._read(path, DIREITOS_EVENTUAIS)
+
+        self.assertEqual(3, len(dados[0]))
+        self.assertEqual([], avisos)
+
+    def test_cabecalho_ambiguo_avisa_e_usa_fallback_posicional(self):
+        # Cabeçalho esperado repetido além do previsto ("Tribunal" 2x):
+        # não dá para saber qual ocorrência é a certa, então avisa e
+        # usa o fallback posicional em vez de alinhar no escuro.
+        colunas = [
+            "Tribunal", "Tribunal", "Magistrado", "Mês/Ano Ref.",
+            "Abono constitucional de 1/3 de férias (R$)",
+            "Indenização de férias (R$)", "Antecipação de férias (R$)",
+            "Gratificação natalina (R$)",
+            "Antecipação de gratificação natalina (R$)",
+            "Substituição (R$)",
+            "Gratificação por exercício cumulativo (R$)",
+            "Gratificação por encargo Curso/Concurso (R$)",
+            "Pagamentos retroativos (R$)", "JETON (R$)",
+            "Outra (R$)", "Detalhe", "Outra (R$)", "Detalhe",
+            "Total de Direitos Eventuais",
+        ]
+        linha = ["TJRR", "TJRR", "EVALDO JORGE LEITE", "09/2025",
+                 0, 0, 0, 1000, 0, 0, 0, 0, 0, 0, 0, "-", 0, "-", 1000]
+        path = self._escrever_planilha(
+            colunas, linha, "direitos-eventuais-ambiguo.xlsx")
+
+        with warnings.catch_warnings(record=True) as avisos:
+            warnings.simplefilter("always")
+            dados = data._read(path, DIREITOS_EVENTUAIS)
+
+        self.assertEqual(19, len(dados[0]))
+        self.assertEqual(1, len(avisos))
+        mensagem = str(avisos[0].message)
+        self.assertIn(DIREITOS_EVENTUAIS, mensagem)
+        self.assertIn("Tribunal", mensagem)
 
 
 if __name__ == "__main__":
